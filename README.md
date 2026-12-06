@@ -78,7 +78,8 @@ bash src/platforms/switch/tools/build_k2.sh                   # -> kirikiroid2.n
 
 The compiled UI (`.csb`), images and `DroidSansFallback.ttf` are taken at build time from zeas2's official
 Kirikiroid2 1.3.9 APK release; they are not stored in this repository. Source changes made for the Switch are
-marked with `[K2S]` in the code.
+marked with `[K2S]` in the code. Platform-specific changes to `vendor/cocos2d-x` (which is gitignored) live in
+`platforms/switch/cocos2dx/patches/` and are applied automatically by `fetch_cocos.sh` at setup time.
 
 ### Building for Nintendo Switch 2 (ounce-devkit)
 The Switch 2 port builds natively at **1920x1080** using **ounce-devkit** (`libounce` + `OunceVK` EGL/GLES2) while
