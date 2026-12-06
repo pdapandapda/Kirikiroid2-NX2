@@ -43,7 +43,8 @@ file-selector UI you know from the Android app — running natively as a Switch 
   fullscreen window).
 - Original Kirikiroid2 UI (file selector, preferences), multi-touch, Switch software keyboard for text input.
 - Switch performance work: NEON blend routines, CPU boost mode (the official 1785 MHz mode retail games use on
-  loading screens, software renderer only — not an overclock), fast bilinear scaling, one-pass `xp3filter.tjs`
+  loading screens, enabled only when running the software renderer — not an overclock), an OpenGL
+  (GLES2) render manager with cached texture readback, fast bilinear scaling, one-pass `xp3filter.tjs`
   decoding of archived files.
 
 ## Known issues
@@ -51,7 +52,8 @@ file-selector UI you know from the Android app — running natively as a Switch 
 - Not yet ported plugins that the Android APK ships: KAGParserEx, E-mote/motion player,
   scriptsEx, layerExRaster, shrinkCopy, json, sqlite and others — games that need them may show errors.
 - Exiting a game can show "The software was closed because an error occurred".
-- Only the software renderer is supported for now.
+- The OpenGL renderer is available but still rough around the edges: enable it by setting `renderer=opengl`
+  in the individual config (the default remains `renderer=software`).
 
 ## How is this different from other KiriKiri projects on Switch?
 Other projects bring the KiriKiri engine to the Switch through [krkrsdl2](https://github.com/krkrsdl2/krkrsdl2) /
