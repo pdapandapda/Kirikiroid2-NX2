@@ -49,10 +49,10 @@ index 41e16b0..2246cb3 100644
  
 diff --git a/cocos/base/CCController-switch.cpp b/cocos/base/CCController-switch.cpp
 new file mode 100644
-index 0000000..35135d4
+index 0000000..e692de8
 --- /dev/null
 +++ b/cocos/base/CCController-switch.cpp
-@@ -0,0 +1,180 @@
+@@ -0,0 +1,273 @@
 +// [K2S] Platform part of cocos2d::Controller for Nintendo Switch (libnx pads).
 +// Joy-Con (attached, dual or single), Pro Controller and handheld mode all come through libnx's default pad,
 +// which is reported as one controller and fed to cocos like CCController-android.cpp does. Kirikiroid2 then
@@ -66,6 +66,12 @@ index 0000000..35135d4
 +#include "base/CCEventKeyboard.h"
 +#include "base/CCDirector.h"
 +#include "base/CCEventDispatcher.h"
++
++// [K2S] Implemented in MainScene.cpp (global scope): feeds the Joy-Con 2 optical mouse into the
++// same virtual UI cursor as the left stick.
++#ifdef __SWITCH2__
++bool k2sOnJoyConMouse(int dx, int dy, int side, bool leftDown, bool leftUp, bool rightDown, bool rightUp);
++#endif
 +
 +NS_CC_BEGIN
 +
@@ -107,10 +113,94 @@ index 0000000..35135d4
 +void initPad()
 +{
 +    if (s_padInited) return;
-+    padConfigureInput(1, HidNpadStyleSet_NpadStandard);
++    // [K2S] 8 players (like sphaira) so a detached single Joy-Con used as a mouse gets its own
++    // HidNpadIdType slot. With max_players=1 only NpadIdType_No1 is registered, and the optical
++    // mouse Nmouse data of a detached Joy-Con (often No2/Other) is never seen by hidGetNmouseHandles.
++    padConfigureInput(8, HidNpadStyleSet_NpadStandard);
 +    padInitializeDefault(&s_pad);
 +    s_padInited = true;
 +}
++
++#ifdef __SWITCH2__
++// [K2S] Joy-Con 2 optical mouse (Nmouse). The Joy-Con slides on a surface like an optical
++// mouse; its IR sensor reports relative deltas and its L/ZL (left) or R/ZR (right) acts as
++// the click. libounce's padPointer* wraps hidInitializeNmouse/hidGetNmouseStates.
++PadState s_pointer_pad;
++PadPointer s_pointer;
++bool s_pointerInited = false;
++
++void initJoyConMouse()
++{
++    if (s_pointerInited) return;
++    padInitializeAny(&s_pointer_pad);
++    // [K2S] Initialize the ordinary mouse service too, matching sphaira. Nmouse (Joy-Con optical
++    // mouse) is a separate service from HidMouseState, but initializing the base hid mouse path
++    // first matches the known-good sphaira ordering and can affect service-side device reporting.
++    hidInitializeMouse();
++    // Width/height only define the pointer's absolute coordinate space; we use deltas, so the
++    // exact size is not critical. Use the panel size so x/y stay meaningful if we switch to it.
++    Result rc = padPointerInitialize(&s_pointer, 1280, 720);
++    if (R_SUCCEEDED(rc)) {
++        s_pointerInited = true;
++    }
++}
++
++// Called by MainScene each frame with a fresh Joy-Con mouse sample:
++//   dx, dy      - relative movement since last frame (screen/panel space)
++//   side        - 0=none, 1=left, 2=right (PadPointerSide)
++//   leftDown/Up - left button (R on right Joy-Con / ZL on left) newly pressed/released this frame
++//   rightDown/Up- right button (ZR on right Joy-Con / L on left) newly pressed/released this frame
++// Returns false when no Joy-Con pointer is active.
++
++static bool s_prevPointerActive = false;
++static u64 s_prevPointerButtons = 0;
++
++void pollJoyConMouse()
++{
++    if (!s_pointerInited) {
++        initJoyConMouse();
++        if (!s_pointerInited) return;
++    }
++    padUpdate(&s_pointer_pad);
++    padPointerUpdate(&s_pointer, &s_pointer_pad);
++
++    if (!s_pointer.active) {
++        // Nothing is being used as a mouse; still report a button release if one was held.
++        if (s_prevPointerActive) {
++            ::k2sOnJoyConMouse(0, 0, PadPointerSide_None, false, false, false, false);
++        }
++        s_prevPointerActive = false;
++        s_prevPointerButtons = 0;
++        return;
++    }
++
++    // Raw Npad buttons (unaffected by Nmouse's default L/ZL/R/ZR -> HidMouseButton_Left mapping).
++    const u64 rawButtons = padGetButtons(&s_pointer_pad);
++
++    // Left click: R (right Joy-Con) or ZL (left Joy-Con). Right click: ZR (right) or L (left).
++    u64 leftMask, rightMask;
++    if (s_pointer.side == PadPointerSide_Right) {
++        leftMask = HidNpadButton_R;
++        rightMask = HidNpadButton_ZR;
++    } else if (s_pointer.side == PadPointerSide_Left) {
++        leftMask = HidNpadButton_ZL;
++        rightMask = HidNpadButton_L;
++    } else {
++        leftMask = HidNpadButton_R | HidNpadButton_ZL;
++        rightMask = HidNpadButton_ZR | HidNpadButton_L;
++    }
++
++    const bool leftDown = (rawButtons & leftMask) && !(s_prevPointerButtons & leftMask);
++    const bool leftUp = !(rawButtons & leftMask) && (s_prevPointerButtons & leftMask);
++    const bool rightDown = (rawButtons & rightMask) && !(s_prevPointerButtons & rightMask);
++    const bool rightUp = !(rawButtons & rightMask) && (s_prevPointerButtons & rightMask);
++
++    ::k2sOnJoyConMouse(s_pointer.delta_x, s_pointer.delta_y, (int)s_pointer.side, leftDown, leftUp, rightDown, rightUp);
++
++    s_prevPointerActive = true;
++    s_prevPointerButtons = rawButtons;
++}
++#endif
 +} // namespace
 +
 +class ControllerImpl
@@ -176,6 +266,9 @@ index 0000000..35135d4
 +
 +// called from GLViewImpl::pollEvents (CCGLViewImpl-desktop.cpp)
 +void k2sPollControllers() { ControllerImpl::poll(); }
++#ifdef __SWITCH2__
++void k2sPollJoyConMouse() { pollJoyConMouse(); }
++#endif
 +
 +// switch-glfw always turns some pad buttons into keyboard keys; Controller events already carry them, so the
 +// GLFW key callback drops those (a real USB keyboard still works while no pad button is involved).
@@ -387,7 +480,7 @@ index 86e80f1..e1b9fc0 100644
      // Getters
      inline unsigned char *   getData()               { return _data; }
 diff --git a/cocos/platform/desktop/CCGLViewImpl-desktop.cpp b/cocos/platform/desktop/CCGLViewImpl-desktop.cpp
-index f897df2..1f27c96 100644
+index f897df2..d26724b 100644
 --- a/cocos/platform/desktop/CCGLViewImpl-desktop.cpp
 +++ b/cocos/platform/desktop/CCGLViewImpl-desktop.cpp
 @@ -39,6 +39,16 @@ THE SOFTWARE.
@@ -459,7 +552,7 @@ index f897df2..1f27c96 100644
  
      return true;
  }
-@@ -487,9 +515,81 @@ bool GLViewImpl::windowShouldClose()
+@@ -487,9 +515,88 @@ bool GLViewImpl::windowShouldClose()
          return true;
  }
  
@@ -481,6 +574,7 @@ index f897df2..1f27c96 100644
 +        return;
 +
 +    const Size frame = view->getFrameSize();
++    // Switch 1 & Switch 2 HID touch coordinates are in 1280x720 space; scale to the current frame size.
 +    const float sx = frame.width / 1280.0f, sy = frame.height / 720.0f;
 +
 +    std::unordered_map<intptr_t, Vec2> now;
@@ -529,6 +623,9 @@ index f897df2..1f27c96 100644
 +#ifdef __SWITCH__
 +void k2sPollControllers();                          // CCController-switch.cpp
 +bool k2sIsEmulatedPadKey(int glfwKey, bool press);  // CCController-switch.cpp
++#ifdef __SWITCH2__
++void k2sPollJoyConMouse();                          // CCController-switch.cpp
++#endif
 +#endif
 +
  void GLViewImpl::pollEvents()
@@ -537,11 +634,14 @@ index f897df2..1f27c96 100644
 +#ifdef __SWITCH__
 +    switchPollTouches(this);
 +    k2sPollControllers();
++#ifdef __SWITCH2__
++    k2sPollJoyConMouse();
++#endif
 +#endif
  }
  
  void GLViewImpl::enableRetina(bool enabled)
-@@ -722,6 +822,10 @@ void GLViewImpl::onGLFWMouseScrollCallback(GLFWwindow* window, double x, double
+@@ -722,6 +829,10 @@ void GLViewImpl::onGLFWMouseScrollCallback(GLFWwindow* window, double x, double
  
  void GLViewImpl::onGLFWKeyCallback(GLFWwindow *window, int key, int scancode, int action, int mods)
  {
@@ -552,7 +652,7 @@ index f897df2..1f27c96 100644
      if (GLFW_REPEAT != action)
      {
          EventKeyboard event(g_keyCodeMap[key], GLFW_PRESS == action);
-@@ -900,7 +1004,15 @@ static bool glew_dynamic_binding()
+@@ -900,7 +1011,15 @@ static bool glew_dynamic_binding()
  // helper
  bool GLViewImpl::initGlew()
  {

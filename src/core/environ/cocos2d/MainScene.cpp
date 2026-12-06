@@ -1653,6 +1653,94 @@ public:
 
 static TVPMainScene *_instance = nullptr;
 
+#ifdef __SWITCH2__
+// [K2S] Joy-Con 2 optical mouse (Nmouse). Called every frame from k2sPollJoyConMouse() in
+// CCController-switch.cpp. Drives the same virtual UI cursor as the left stick (they coexist):
+// sliding a Joy-Con on a surface moves the cursor, and its L/ZL (left) or R/ZR (right) clicks.
+bool k2sOnJoyConMouse(int dx, int dy, int side, bool leftDown, bool leftUp, bool rightDown, bool rightUp) {
+	TVPMainScene *scene = _instance;
+	if (!scene) return false;
+	cocos2d::Node *uiNode = scene->getUINode();
+	cocos2d::Node *gameNode = scene->getGameNode();
+	if (!uiNode || !gameNode) return false;
+	auto glview = cocos2d::Director::getInstance()->getOpenGLView();
+
+	if (side == 0 /* PadPointerSide_None */) {
+		// No Joy-Con pointer is active; release any pending UI click (cursor stays put).
+		if (_k2sUiTouching) {
+			cocos2d::Vec2 pt = _k2sUiCursor ? _k2sUiCursor->getPosition() : (uiNode->getContentSize() / 2);
+			cocos2d::Vec2 glPt = _k2sUiNodeToGLView(pt, uiNode);
+			intptr_t id = 99;
+			float x = glPt.x, y = glPt.y;
+			glview->handleTouchesEnd(1, &id, &x, &y);
+			_k2sUiTouching = false;
+		}
+		return false;
+	}
+
+	// Nmouse delta_y is positive upward while the cursor spaces are positive downward, so negate y.
+	// Apply a 0.5x sensitivity to keep the optical deltas from being too fast.
+	const float fdx = (float)dx * 0.5f;
+	const float fdy = (float)dy * -0.5f;
+
+	// Two distinct cases, mirroring exactly how the left stick behaves (see onAxisEvent/onPadKeyDown):
+	//  1) Kirikiroid2 has an open UI form  -> drive the top-level UI navigation cursor (_k2sUiCursor).
+	//  2) No UI form (inside a game)        -> drive the virtual mouse cursor (_mouseCursor) in
+	//                                           GameNode space, so it shows and clicks in the game.
+	if (!uiNode->getChildren().empty()) {
+		// --- case 1: UI navigation (left and right both act as a tap; right also == back) ---
+		if (dx || dy) {
+			_k2sMoveUiCursor(scene, uiNode, fdx, fdy);
+		}
+		if ((leftDown || rightDown) && !_k2sUiTouching) {
+			cocos2d::Vec2 pt = _k2sUiCursor ? _k2sUiCursor->getPosition() : (uiNode->getContentSize() / 2);
+			cocos2d::Vec2 glPt = _k2sUiNodeToGLView(pt, uiNode);
+			intptr_t id = 99;
+			float x = glPt.x, y = glPt.y;
+			glview->handleTouchesBegin(1, &id, &x, &y);
+			_k2sUiTouching = true;
+		} else if ((leftUp || rightUp) && _k2sUiTouching) {
+			cocos2d::Vec2 pt = _k2sUiCursor ? _k2sUiCursor->getPosition() : (uiNode->getContentSize() / 2);
+			cocos2d::Vec2 glPt = _k2sUiNodeToGLView(pt, uiNode);
+			intptr_t id = 99;
+			float x = glPt.x, y = glPt.y;
+			glview->handleTouchesEnd(1, &id, &x, &y);
+			_k2sUiTouching = false;
+		}
+		return true;
+	}
+
+	// --- case 2: inside the game (no UI form) ---
+	if (_windowMgrOverlay || !_currentWindowLayer) return true;
+
+	if (dx || dy) {
+		// First optical movement turns on the virtual mouse, exactly like pushing the left stick.
+		if (!_virutalMouseMode) {
+			scene->showVirtualMouseCursor(true);
+		}
+		if (!_mouseCursor) { _virutalMouseMode = false; return true; }
+
+		cocos2d::Vec2 pt = _mouseCursor->getPosition();
+		pt.x = std::max(0.f, std::min(pt.x + fdx, gameNode->getContentSize().width));
+		pt.y = std::max(0.f, std::min(pt.y + fdy, gameNode->getContentSize().height));
+		_mouseCursor->stopAllActions();
+		_mouseCursor->setOpacity(255);
+		_mouseCursor->setPosition(pt);
+		_refadeMouseCursor();
+		_currentWindowLayer->onMouseMove(gameNode->convertToWorldSpace(pt));
+	}
+
+	// Left button (R / ZL) -> left click; right button (ZR / L) -> right click, like BUTTON_A/BUTTON_B.
+	if (leftDown || rightDown) {
+		_mouseBtn = rightDown ? ::mbRight : ::mbLeft;
+		_currentWindowLayer->onMouseClick(gameNode->convertToWorldSpace(_mouseCursor->getPosition()));
+		_mouseBtn = ::mbLeft;
+	}
+
+	return true;
+}
+#endif
+
 TVPMainScene* TVPMainScene::GetInstance() {
 	return _instance;
 }

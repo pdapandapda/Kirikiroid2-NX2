@@ -9,7 +9,7 @@ Kirikiroid2-NX is built from **zeas2's original Kirikiroid2 1.3.9 source code** 
 TJS2 script engine, KAG/KAGEX support, XP3 archives and `xp3filter.tjs` decryption support, and the same
 file-selector UI you know from the Android app — running natively as a Switch homebrew `.nro`.
 
-> **Status: v1.0.1.** Real games run from start to finish (video, voice, BGM, text, menus, transitions, saves).
+> **Status: v1.0.3.** Real games run from start to finish (video, voice, BGM, text, menus, transitions, saves).
 > A few plugins and features are still missing — see [Known issues](#known-issues). Bug reports are very welcome.
 
 ## Requirements
@@ -97,6 +97,7 @@ bash src/platforms/switch/tools/build_k2_nx2.sh               # -> ~/k2s-nx2-bui
 ```
 
 ## Credits
+- **pdapanda** — Kirikiroid2-NX2 maintainer (Switch 2 port, Joy-Con mouse, OpenGL fixes) — [github.com/pdapandapda](https://github.com/pdapandapda)
 - **Erige005** (from Vietnam) — Kirikiroid2-NX creator & maintainer — [github.com/Erige005](https://github.com/Erige005) ·
   gkdm.2k5@gmail.com
 - **zeas2** — [Kirikiroid2](https://github.com/zeas2/Kirikiroid2), the Android/iOS port this project is based on.

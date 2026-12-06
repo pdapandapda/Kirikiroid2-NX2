@@ -110,7 +110,7 @@ set(CORE_INC
 )
 
 # Kirikiroid2-NX version: NACP (hbmenu) and the About/credits text
-set(K2NX_VERSION "1.0.1")
+set(K2NX_VERSION "1.0.3")
 set(K2_DEFS TJS_TEXT_OUT_CRLF __STDC_CONSTANT_MACROS USE_UNICODE_FSTRING _7ZIP_ST typeof=decltype)
 # -fno-delete-null-pointer-checks: TJS2 (tTJSVariantString::GetLength etc.) tests `if (!this)` because an
 # empty ttstr holds a NULL pointer. The 2018 NDK clang kept those checks; GCC 15 deletes them (UB) and
@@ -178,7 +178,7 @@ target_link_libraries(kirikiroid2 PRIVATE
 # NRO metadata shown by hbmenu / app stores. Icon = Kirikiroid2's original launcher icon (APK
 # res/drawable-xxhdpi-v4/ic_launcher.png) scaled to 256x256 by make_icon.py (see tools/prepare_assets.sh).
 set(K2NX_ASSETS ${CMAKE_CURRENT_LIST_DIR}/../../../build)
-nx_generate_nacp(kirikiroid2.nacp NAME "Kirikiroid2-NX" AUTHOR "Erige005 (Kirikiroid2 by zeas2)" VERSION "${K2NX_VERSION}")
+nx_generate_nacp(kirikiroid2.nacp NAME "Kirikiroid2-NX" AUTHOR "pdapanda (Kirikiroid2 by zeas2)" VERSION "${K2NX_VERSION}")
 nx_create_nro(kirikiroid2 NACP kirikiroid2.nacp ICON ${K2NX_ASSETS}/icon.jpg ROMFS ${K2NX_ASSETS}/romfs)
 
 # credits text (environ/switch/K2SCredits.cpp) shows the same version as the NACP

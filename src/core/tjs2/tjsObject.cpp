@@ -455,8 +455,28 @@ void tTJSCustomObject::Finalize(void)
 	// call this object's "finalize"
 	if(CallFinalize)
 	{
-		FuncCall(0, finalize_name.c_str(), finalize_name.GetHint(), NULL, 0,
-			NULL, this);
+		// [K2S] A finalize() method runs during teardown, when other objects it references may
+		// already have been destroyed (e.g. MainWnd.SystemObj cleared before a dialog's finalize
+		// runs). Such "Member ... does not exist" errors are harmless, but they were escaping here
+		// and showing a script-error dialog that interrupted exit. Swallow any exception from a
+		// finalize method and continue the normal destructor path (Invalidate + DeleteAllMembers).
+		try
+		{
+			FuncCall(0, finalize_name.c_str(), finalize_name.GetHint(), NULL, 0,
+				NULL, this);
+		}
+		catch(eTJSScriptError &e)
+		{
+			(void)e; // non-fatal during teardown
+		}
+		catch(eTJS &e)
+		{
+			(void)e; // non-fatal during teardown
+		}
+		catch(...)
+		{
+			// never let a script finalizer abort engine shutdown
+		}
 	}
 
 	for(tjs_int i=TJS_MAX_NATIVE_CLASS-1; i>=0; i--)

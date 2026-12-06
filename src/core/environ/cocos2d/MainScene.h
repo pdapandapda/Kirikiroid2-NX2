@@ -41,6 +41,8 @@ public:
 
 	void addLayer(TVPWindowLayer* lay);
 	cocos2d::Size getUINodeSize();
+	cocos2d::Node* getUINode() { return UINode; }
+	cocos2d::Node* getGameNode() { return GameNode; }
 	cocos2d::Size getGameNodeSize() { return GameNode->getContentSize(); }
 	void rotateUI();
 
